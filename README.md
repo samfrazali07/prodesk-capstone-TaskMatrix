@@ -351,30 +351,116 @@ The following REST API endpoints are planned for the application.
 
 ```text
 prodesk-capstone-TaskMatrix/
-│
-├── docs/
+├── doc/
 │   ├── ERD.png
-│   ├── architecture.png
-│
-│
-├── frontend/
-│
+│   └── architecture.png
 ├── backend/
-│
-├── README.md
-│
-└── Prompts.md
+│   ├── config/
+│   │   └── db.js
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── projectController.js
+│   │   └── taskController.js
+│   ├── middleware/
+│   │   └── authMiddleware.js
+│   ├── models/
+│   │   ├── Project.js
+│   │   ├── Task.js
+│   │   └── User.js
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   ├── projectRoutes.js
+│   │   └── taskRoutes.js
+│   ├── .env.example
+│   ├── package.json
+│   └── server.js
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   └── ProtectedRoute.jsx
+│   │   ├── context/
+│   │   │   └── AuthContext.jsx
+│   │   ├── pages/
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Login.jsx
+│   │   │   └── Register.jsx
+│   │   ├── services/
+│   │   │   ├── api.js
+│   │   │   ├── authService.js
+│   │   │   ├── projectService.js
+│   │   │   └── taskService.js
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   ├── .env.example
+│   ├── index.html
+│   ├── package.json
+│   ├── vercel.json
+│   └── vite.config.js
+├── .gitignore
+├── Prompts.md
+└── README.md
 ```
 
 ---
 
-## 15. Project Status
+## 15. Sprint 14 Implementation – The Walking Skeleton
 
-**Current Stage:** Sprint 13 – Planning and Architecture
+**Current Stage:** Sprint 14 – MVP Development & Authentication
 
-The project requirements, UI/UX designs, database structure, and system architecture are being prepared before implementation.
+### Authentication Flow
+1. **Register (`POST /api/auth/register`)**: Validates `name`, `email`, and `password` (min 8 chars), checks duplicate emails, hashes the password using `bcryptjs` (`genSalt(10)`), saves the user in MongoDB Atlas, and returns a signed JWT + sanitized user object.
+2. **Login (`POST /api/auth/login`)**: Verifies email and password with `bcrypt.compare()`, returns a signed JWT (`JWT_EXPIRES_IN=1d`) and user profile (`uid`, `name`, `email`, `role`).
+3. **Session Persistence (`GET /api/auth/me`)**: `AuthContext` stores the JWT in `localStorage` and validates it against `/api/auth/me` on page refresh. Invalid or expired tokens are automatically cleared.
+4. **Protected Routes & APIs**: `ProtectedRoute.jsx` guards `/dashboard`, while `authMiddleware.js` guards `/api/auth/me`, `/api/projects`, and `/api/tasks` on the backend with ownership/membership checks.
 
-Functional development and deployment will be completed in the upcoming capstone sprints.
+### Installation & Running Locally
+
+#### 1. Backend Setup
+```bash
+cd backend
+npm install
+cp .env.example .env
+# Fill in MONGO_URI, JWT_SECRET, PORT=5000, CLIENT_URL=http://localhost:5173
+npm run dev
+```
+
+#### 2. Frontend Setup
+```bash
+cd frontend
+npm install
+cp .env.example .env
+# Set VITE_API_URL=http://localhost:5000/api
+npm run dev
+```
+
+### Environment Variables
+
+**Backend (`backend/.env`):**
+- `PORT=5000`
+- `MONGO_URI=your_mongodb_connection_string`
+- `JWT_SECRET=your_secure_random_secret`
+- `JWT_EXPIRES_IN=1d`
+- `CLIENT_URL=http://localhost:5173`
+
+**Frontend (`frontend/.env`):**
+- `VITE_API_URL=http://localhost:5000/api`
+
+### Postman Testing Checklist
+1. `POST /api/auth/register` with new user → `201 Created` + JWT token.
+2. `POST /api/auth/register` with same email → `409 Conflict`.
+3. `POST /api/auth/login` with valid credentials → `200 OK` + JWT token.
+4. `POST /api/auth/login` with wrong password → `401 Unauthorized`.
+5. `GET /api/auth/me` with `Authorization: Bearer <token>` → `200 OK` + user details (no password).
+6. `GET /api/auth/me` without token → `401 Unauthorized`.
+7. `GET /api/tasks` without token → `401 Unauthorized`.
+8. `GET /api/tasks` with valid token → `200 OK`.
+9. `GET /api/auth/me` with invalid/expired token → `401 Unauthorized`.
+
+### Deployment Configuration (Vercel + Render + MongoDB Atlas)
+- **Database (MongoDB Atlas):** Configure Network Access and create a database user; copy the connection string into Render's `MONGO_URI`.
+- **Backend (Render):** Root directory `backend`, Build command `npm install`, Start command `npm start`. Set `MONGO_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN=1d`, `NODE_ENV=production`, and `CLIENT_URL=https://your-app.vercel.app`.
+- **Frontend (Vercel):** Root directory `frontend`, Build command `npm run build`, Output directory `dist`. Set `VITE_API_URL=https://your-backend.onrender.com/api`. (`frontend/vercel.json` handles SPA routing rewrites.)
 
 ---
 
