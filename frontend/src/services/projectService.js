@@ -6,8 +6,18 @@ const projectService = {
     return data.projects || [];
   },
 
+  async getProjectById(id) {
+    const { data } = await api.get(`/projects/${id}`);
+    return data.project;
+  },
+
   async createProject(payload) {
     const { data } = await api.post('/projects', payload);
+    return data.project;
+  },
+
+  async updateProject(id, payload) {
+    const { data } = await api.put(`/projects/${id}`, payload);
     return data.project;
   },
 

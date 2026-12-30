@@ -45,18 +45,32 @@ export const createTask = async (req, res, next) => {
       });
     }
 
+    let parsedDueDate = null;
+    if (dueDate) {
+      const dateObj = new Date(dueDate);
+      if (Number.isNaN(dateObj.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid dueDate format',
+        });
+      }
+      parsedDueDate = dateObj;
+    }
+
     const task = await Task.create({
       title: String(title).trim(),
       description: description ? String(description).trim() : '',
       projectId,
       createdBy: req.user._id,
       assignedTo: req.user._id,
-      status: status || 'Todo',
+      status: status || 'To Do',
       priority: priority || 'Medium',
-      dueDate: dueDate || null,
+      dueDate: parsedDueDate,
     });
 
-    return res.status(201).json({ success: true, task });
+    const populatedTask = await Task.findById(task._id).populate('projectId', 'name status');
+
+    return res.status(201).json({ success: true, task: populatedTask });
   } catch (error) {
     next(error);
   }
@@ -86,6 +100,16 @@ export const getTasks = async (req, res, next) => {
     if (req.query.projectId) {
       if (!mongoose.Types.ObjectId.isValid(req.query.projectId)) {
         return res.status(400).json({ success: false, message: 'Invalid projectId filter' });
+      }
+      const targetProject = await Project.findById(req.query.projectId);
+      if (!targetProject) {
+        return res.status(404).json({ success: false, message: 'Project not found' });
+      }
+      if (!hasProjectAccess(targetProject, req.user._id)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Not authorized to view tasks for this project',
+        });
       }
       filter.projectId = req.query.projectId;
     }
@@ -163,14 +187,55 @@ export const updateTask = async (req, res, next) => {
       });
     }
 
-    const { title, description, status, priority, dueDate } = req.body;
-    if (title !== undefined) task.title = String(title).trim();
+    const { title, description, status, priority, dueDate, projectId } = req.body;
+    if (title !== undefined) {
+      if (!String(title).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Task title cannot be empty',
+        });
+      }
+      task.title = String(title).trim();
+    }
     if (description !== undefined) task.description = String(description).trim();
     if (status !== undefined) task.status = status;
     if (priority !== undefined) task.priority = priority;
-    if (dueDate !== undefined) task.dueDate = dueDate;
+    if (dueDate !== undefined) {
+      if (dueDate === null || dueDate === '') {
+        task.dueDate = null;
+      } else {
+        const dateObj = new Date(dueDate);
+        if (Number.isNaN(dateObj.getTime())) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid dueDate format',
+          });
+        }
+        task.dueDate = dateObj;
+      }
+    }
+    if (projectId !== undefined && String(projectId) !== String(task.projectId?._id || task.projectId)) {
+      if (!mongoose.Types.ObjectId.isValid(projectId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'A valid projectId is required',
+        });
+      }
+      const targetProject = await Project.findById(projectId);
+      if (!targetProject) {
+        return res.status(404).json({ success: false, message: 'Project not found' });
+      }
+      if (!hasProjectAccess(targetProject, req.user._id)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Not authorized to move task to this project',
+        });
+      }
+      task.projectId = projectId;
+    }
 
-    const updatedTask = await task.save();
+    await task.save();
+    const updatedTask = await Task.findById(task._id).populate('projectId', 'name status');
     return res.status(200).json({ success: true, task: updatedTask });
   } catch (error) {
     next(error);

@@ -1,28 +1,31 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
   CheckSquare,
+  Clock,
   FolderKanban,
-  Kanban,
-  LogOut,
+  Loader2,
   Plus,
+  RefreshCw,
   ShieldCheck,
   User as UserIcon,
-  Loader2,
-  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import Navbar from '../components/Navbar';
 import projectService from '../services/projectService';
 import taskService from '../services/taskService';
 
 const Dashboard = () => {
-  const { currentUser, logout } = useAuth();
-  const navigate = useNavigate();
+  const { currentUser } = useAuth();
 
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
   const [projectName, setProjectName] = useState('');
   const [creatingProject, setCreatingProject] = useState(false);
@@ -69,11 +72,13 @@ const Dashboard = () => {
     if (!projectName.trim()) return;
     setCreatingProject(true);
     setError('');
+    setSuccessMessage('');
     try {
       const created = await projectService.createProject({ name: projectName.trim() });
       setProjects((prev) => [created, ...prev]);
       if (!selectedProjectId) setSelectedProjectId(created._id);
       setProjectName('');
+      setSuccessMessage(`Project "${created.name}" created.`);
     } catch (err) {
       setError(err.message || 'Could not create project.');
     } finally {
@@ -86,6 +91,7 @@ const Dashboard = () => {
     if (!taskTitle.trim() || !selectedProjectId) return;
     setCreatingTask(true);
     setError('');
+    setSuccessMessage('');
     try {
       const created = await taskService.createTask({
         title: taskTitle.trim(),
@@ -93,6 +99,7 @@ const Dashboard = () => {
       });
       setTasks((prev) => [created, ...prev]);
       setTaskTitle('');
+      setSuccessMessage(`Task "${created.title}" created.`);
     } catch (err) {
       setError(err.message || 'Could not create task.');
     } finally {
@@ -100,55 +107,20 @@ const Dashboard = () => {
     }
   };
 
-  const handleLogout = () => {
-    setProjects([]);
-    setTasks([]);
-    logout();
-    navigate('/login', { replace: true });
-  };
-
-  const completedTasksCount = tasks.filter((t) => t.status === 'Done').length;
+  const completedTasksCount = tasks.filter(
+    (t) => t.status === 'Completed' || t.status === 'Done'
+  ).length;
+  const pendingTasksCount = tasks.filter(
+    (t) => t.status === 'To Do' || t.status === 'Todo'
+  ).length;
+  const inProgressTasksCount = tasks.filter(
+    (t) => t.status === 'In Progress' || t.status === 'Review'
+  ).length;
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Top Navbar */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
-              <Kanban className="h-5 w-5" />
-            </div>
-            <span className="text-lg font-bold text-slate-900 tracking-tight">TaskMatrix</span>
-            <span className="hidden sm:inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 border border-indigo-200/70">
-              Sprint 14
-            </span>
-          </div>
+      <Navbar />
 
-          <div className="flex items-center gap-4">
-            <div className="hidden sm:flex items-center gap-2.5 text-right">
-              <div>
-                <p className="text-sm font-semibold text-slate-900 leading-tight">
-                  {currentUser?.name}
-                </p>
-                <p className="text-xs text-slate-500">{currentUser?.email}</p>
-              </div>
-              <div className="h-9 w-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-sm">
-                {currentUser?.name?.charAt(0)?.toUpperCase() || 'U'}
-              </div>
-            </div>
-
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Logout</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         {/* Welcome & Authenticated User Card */}
         <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -182,8 +154,15 @@ const Dashboard = () => {
           </div>
         )}
 
+        {successMessage && (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{successMessage}</span>
+          </div>
+        )}
+
         {/* Stats */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-slate-500">Total Projects</p>
@@ -195,7 +174,7 @@ const Dashboard = () => {
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-slate-500">Total Tasks</p>
-              <CheckSquare className="h-5 w-5 text-amber-600" />
+              <CheckSquare className="h-5 w-5 text-slate-600" />
             </div>
             <p className="text-2xl font-bold text-slate-900 mt-2">{tasks.length}</p>
           </div>
@@ -206,6 +185,22 @@ const Dashboard = () => {
               <ShieldCheck className="h-5 w-5 text-emerald-600" />
             </div>
             <p className="text-2xl font-bold text-slate-900 mt-2">{completedTasksCount}</p>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-slate-500">Pending Tasks</p>
+              <Clock className="h-5 w-5 text-amber-600" />
+            </div>
+            <p className="text-2xl font-bold text-slate-900 mt-2">{pendingTasksCount}</p>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-slate-500">In Progress Tasks</p>
+              <RefreshCw className="h-5 w-5 text-blue-600" />
+            </div>
+            <p className="text-2xl font-bold text-slate-900 mt-2">{inProgressTasksCount}</p>
           </div>
         </section>
 
@@ -219,14 +214,23 @@ const Dashboard = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Projects Panel */}
             <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
-              <h2 className="text-lg font-semibold text-slate-900">Your Projects</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-slate-900">Your Projects</h2>
+                <Link
+                  to="/projects"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700"
+                >
+                  Manage Projects
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
 
               <form onSubmit={handleCreateProject} className="flex gap-2">
                 <input
                   type="text"
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
-                  placeholder="New project name..."
+                  placeholder="Quick add project name..."
                   className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
                 <button
@@ -245,11 +249,13 @@ const Dashboard = () => {
                 </p>
               ) : (
                 <ul className="divide-y divide-slate-100">
-                  {projects.map((project) => (
+                  {projects.slice(0, 5).map((project) => (
                     <li key={project._id} className="py-3 flex items-center justify-between">
                       <div>
                         <p className="text-sm font-medium text-slate-900">{project.name}</p>
-                        <p className="text-xs text-slate-500">Status: {project.status}</p>
+                        <p className="text-xs text-slate-500">
+                          {project.description || `Status: ${project.status}`}
+                        </p>
                       </div>
                       <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
                         {project.status}
@@ -262,14 +268,23 @@ const Dashboard = () => {
 
             {/* Tasks Panel */}
             <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
-              <h2 className="text-lg font-semibold text-slate-900">Your Tasks</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-slate-900">Your Tasks</h2>
+                <Link
+                  to="/tasks"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700"
+                >
+                  Manage Tasks
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
 
               <form onSubmit={handleCreateTask} className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={taskTitle}
                   onChange={(e) => setTaskTitle(e.target.value)}
-                  placeholder="New task title..."
+                  placeholder="Quick add task title..."
                   className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
                 <select
@@ -304,7 +319,7 @@ const Dashboard = () => {
                 </p>
               ) : (
                 <ul className="divide-y divide-slate-100">
-                  {tasks.map((task) => (
+                  {tasks.slice(0, 5).map((task) => (
                     <li key={task._id} className="py-3 flex items-center justify-between">
                       <div>
                         <p className="text-sm font-medium text-slate-900">{task.title}</p>

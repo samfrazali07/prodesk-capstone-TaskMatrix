@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Project from '../models/Project.js';
+import Task from '../models/Task.js';
 
 const hasProjectAccess = (project, userId) => {
   const uid = userId.toString();
@@ -116,7 +117,15 @@ export const updateProject = async (req, res, next) => {
     }
 
     const { name, description, status } = req.body;
-    if (name !== undefined) project.name = String(name).trim();
+    if (name !== undefined) {
+      if (!String(name).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Project name cannot be empty',
+        });
+      }
+      project.name = String(name).trim();
+    }
     if (description !== undefined) project.description = String(description).trim();
     if (status !== undefined) project.status = status;
 
@@ -150,6 +159,7 @@ export const deleteProject = async (req, res, next) => {
       });
     }
 
+    await Task.deleteMany({ projectId: project._id });
     await project.deleteOne();
     return res.status(200).json({
       success: true,

@@ -377,13 +377,17 @@ prodesk-capstone-TaskMatrix/
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
+│   │   │   ├── ConfirmDialog.jsx
+│   │   │   ├── Navbar.jsx
 │   │   │   └── ProtectedRoute.jsx
 │   │   ├── context/
 │   │   │   └── AuthContext.jsx
 │   │   ├── pages/
 │   │   │   ├── Dashboard.jsx
 │   │   │   ├── Login.jsx
-│   │   │   └── Register.jsx
+│   │   │   ├── Projects.jsx
+│   │   │   ├── Register.jsx
+│   │   │   └── Tasks.jsx
 │   │   ├── services/
 │   │   │   ├── api.js
 │   │   │   ├── authService.js
@@ -464,7 +468,39 @@ npm run dev
 
 ---
 
-## 16. Acknowledgement
+## 16. Sprint 15 Implementation – Feature Complete Fullstack CRUD
+
+**Current Stage:** Sprint 15 – Complete Projects & Tasks CRUD with Ownership Security
+
+### Backend REST API Endpoints
+
+#### Authentication
+- `POST /api/auth/register` – Register a new user
+- `POST /api/auth/login` – Authenticate user and return JWT
+- `GET /api/auth/me` – Get currently authenticated user (Protected)
+
+#### Projects (Protected – JWT Required)
+- `POST /api/projects` – Create a new project (`ownerId` set from JWT user)
+- `GET /api/projects` – Get all projects owned/accessible by the logged-in user
+- `GET /api/projects/:id` – Get a single project (403 if not owner/member, 404 if missing, 400 if invalid ID)
+- `PUT /api/projects/:id` – Update a project (owner-only, cannot change `ownerId`)
+- `DELETE /api/projects/:id` – Delete a project and its associated tasks (owner-only)
+
+#### Tasks (Protected – JWT Required)
+- `POST /api/tasks` – Create a new task in a user-owned project
+- `GET /api/tasks` – Get all tasks for the logged-in user (supports optional `?projectId=` filter)
+- `GET /api/tasks/:id` – Get a single task (403 if unauthorized)
+- `PUT /api/tasks/:id` – Update task fields (`title`, `description`, `status`, `priority`, `dueDate`, `projectId`)
+- `DELETE /api/tasks/:id` – Delete a task (creator or project owner only)
+
+### Frontend Features Added in Sprint 15
+- **Enhanced Dashboard (`/dashboard`)**: Live backend counts for Total Projects, Total Tasks, Completed Tasks, Pending Tasks, and In Progress Tasks, plus quick-create forms.
+- **Projects Page (`/projects`)**: Full list view, Add New Project modal, Edit Project modal, and Optimistic UI deletion with confirmation dialog and rollback on error.
+- **Tasks Page (`/tasks`)**: Full list view with project filter, Add New Task modal (with project dropdown, status, priority, due date), Edit Task modal, and Optimistic UI deletion with rollback on error.
+
+---
+
+## 17. Acknowledgement
 
 This project is being developed as part of the Prodesk IT Internship Capstone Program.
 

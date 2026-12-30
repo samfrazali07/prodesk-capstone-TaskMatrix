@@ -7,6 +7,11 @@ const taskService = {
     return data.tasks || [];
   },
 
+  async getTaskById(id) {
+    const { data } = await api.get(`/tasks/${id}`);
+    return data.task;
+  },
+
   async createTask(payload) {
     const { data } = await api.post('/tasks', payload);
     return data.task;
